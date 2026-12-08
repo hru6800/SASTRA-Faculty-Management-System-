@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+.env.*.local
+*.log
+.pglite/
+backend/.pglite-data/
+playwright-report/
+test-results/
+coverage/
+.DS_Store
+Thumbs.db
