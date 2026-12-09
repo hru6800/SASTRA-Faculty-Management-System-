@@ -143,3 +143,5 @@ Serve the app over HTTPS and keep credentials in the hosting platform's secret s
 4. For the **first deploy only**, add `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` (16 or more characters, up to 72 UTF-8 bytes). Set the start command to `node backend/dist/db/migrate.js && npm run db:bootstrap-admin && npm start`. Deploy and sign in with that email at the service URL.
 5. Set the permanent start command to `npm start`, remove both bootstrap variables, and redeploy. Startup applies outstanding migrations transactionally. The bootstrap script preserves existing credentials on retries. Demo seeding is blocked in production.
 6. Verify `/api/health` returns JSON, refresh `/reports` while signed in, and check that an unknown `/api/` URL returns a JSON 404. [Render Express deployment guide](https://render.com/docs/deploy-node-express-app)
+#   S A S T R A - F a c u l t y - M a n a g e m e n t -  
+ 
