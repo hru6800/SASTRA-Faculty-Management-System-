@@ -65,7 +65,7 @@ export function errorHandler(
     }
   }
 
-  console.error('[API Error]', err);
+  console.error('[API Error] Unexpected request failure');
   res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',

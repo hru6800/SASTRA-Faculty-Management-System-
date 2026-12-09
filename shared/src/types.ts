@@ -115,3 +115,96 @@ export interface ImportValidationResult {
   warnings: ImportRowIssue[];
   preview: ImportPreviewRow[];
 }
+
+export interface BellPeriod {
+  code: string;
+  label: string;
+  startTime: string;
+  endTime: string;
+  isBreak: boolean;
+}
+
+export interface DemoClockConfig {
+  enabled: boolean;
+  isoTime: string | null;
+}
+
+export type SessionEntryType = 'TEACHING' | 'MENTOR_MEETING' | 'OTHER_NON_TEACHING';
+export type SessionRecordStatus = 'SCHEDULED' | 'CANCELLED' | 'RESCHEDULED';
+export type SessionKind = 'REGULAR' | 'EXTRA' | 'RESCHEDULED';
+
+export type DerivedClassStatus =
+  | 'UPCOMING'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'RESCHEDULED';
+
+export type DerivedAttendanceStatus =
+  | 'UPCOMING'
+  | 'PENDING'
+  | 'NOT_TAKEN'
+  | 'SUBMITTED'
+  | 'CANCELLED'
+  | 'RESCHEDULED'
+  | 'NOT_REQUIRED';
+
+export type SessionStatusTone = 'neutral' | 'red' | 'green';
+
+export interface DerivedSessionStatus {
+  classStatus: DerivedClassStatus;
+  classStatusLabel: string;
+  attendanceStatus: DerivedAttendanceStatus;
+  attendanceStatusLabel: string;
+  attendanceTone: SessionStatusTone;
+  isCurrent: boolean;
+  isNext: boolean;
+  isRedPending: boolean;
+  requiresAttendance: boolean;
+  countdownSeconds: number | null;
+  countdownLabel: string | null;
+  timezone: string;
+  localNowDate: string;
+  localNowTime: string;
+}
+
+export interface ClassSessionDTO {
+  id: string;
+  timetableEntryId: string | null;
+  academicYearId: string;
+  academicYearLabel: string;
+  semesterId: string;
+  semesterCode: string;
+  semesterName: string;
+  facultyId: string;
+  facultyCode: string;
+  facultyName: string;
+  subjectOfferingId: string | null;
+  subjectCode: string | null;
+  subjectName: string | null;
+  subjectType: string | null;
+  sectionId: string | null;
+  sectionName: string | null;
+  programCode: string | null;
+  programName: string | null;
+  batchLabel: string | null;
+  entryType: SessionEntryType;
+  title: string | null;
+  sessionDate: string;
+  periodLabel: string | null;
+  startTime: string;
+  endTime: string;
+  room: string | null;
+  sessionKind: SessionKind;
+  recordStatus: SessionRecordStatus;
+  rescheduledToSessionId: string | null;
+  rescheduledTo: { date: string; startTime: string; endTime: string } | null;
+  rescheduledFromDate: string | null;
+  rescheduledFromTime: string | null;
+  cancellationReason: string | null;
+  topicNotes: string | null;
+  enrolledStudentCount: number;
+  attendanceSubmittedAt: string | null;
+  hasConflict: boolean;
+  derivedStatus: DerivedSessionStatus;
+}

@@ -12,7 +12,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export function issueCsrfCookie(res: Response, env: AppEnv): string {
   const token = generateOpaqueToken(24);
   res.cookie(CSRF_COOKIE_NAME, token, {
-    httpOnly: false,
+    httpOnly: env.NODE_ENV === 'production',
     sameSite: 'lax',
     secure: env.COOKIE_SECURE,
     path: '/',
@@ -31,7 +31,7 @@ export function csrfProtection(req: Request, _res: Response, next: NextFunction)
   const hasSessionCookie = Boolean(req.cookies?.[SESSION_COOKIE_NAME]);
   const cookieToken = req.cookies?.[CSRF_COOKIE_NAME] as string | undefined;
 
-  if (!hasSessionCookie && !cookieToken) {
+  if (!hasSessionCookie && !cookieToken && !/^\/api\/auth\/(login|forgot-password)\/?$/i.test(req.path)) {
     next();
     return;
   }

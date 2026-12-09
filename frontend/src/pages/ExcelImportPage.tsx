@@ -765,6 +765,33 @@ export function ExcelImportPage() {
                     </div>
 
                     <div>
+                      <Label htmlFor="ctx-sub">Subject (Optional)</Label>
+                      <Select
+                        id="ctx-sub"
+                        value={context.subjectId}
+                        onChange={(e) =>
+                          setContext((prev) => ({
+                            ...prev,
+                            subjectId: e.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">Section-level roster (all subjects)</option>
+                        {options?.subjects
+                          .filter(
+                            (sub) =>
+                              !context.departmentId ||
+                              sub.departmentId === context.departmentId,
+                          )
+                          .map((sub) => (
+                            <option key={sub.id} value={sub.id}>
+                              {sub.code} — {sub.name}
+                            </option>
+                          ))}
+                      </Select>
+                    </div>
+
+                    <div className="sm:col-span-2">
                       <Label htmlFor="ctx-mode">Import Mode</Label>
                       <Select
                         id="ctx-mode"

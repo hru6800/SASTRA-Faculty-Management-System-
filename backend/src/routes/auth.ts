@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq, ilike, or } from 'drizzle-orm';
+import { eq, sql, or } from 'drizzle-orm';
 import { forgotPasswordRequestSchema, loginSchema } from '@sastra/shared';
 import type { AppDatabase } from '../db/index.js';
 import { facultyProfiles, userSessions, users } from '../db/schema.js';
@@ -28,8 +28,9 @@ export function createAuthRouter(
   const router = Router();
   const loginLimiter = createLoginRateLimiter(env);
 
-  router.get('/csrf', (_req, res) => {
-    const csrfToken = issueCsrfCookie(res, env);
+  router.get('/csrf', (req, res) => {
+    const previous = req.cookies?.[CSRF_COOKIE_NAME];
+    const csrfToken = typeof previous === 'string' && /^[a-f0-9]{48}$/.test(previous) ? previous : issueCsrfCookie(res, env);
     res.json({ csrfToken });
   });
 
@@ -49,8 +50,8 @@ export function createAuthRouter(
         .leftJoin(facultyProfiles, eq(facultyProfiles.userId, users.id))
         .where(
           or(
-            ilike(users.email, identifier),
-            ilike(facultyProfiles.facultyCode, identifier),
+            eq(sql`lower(${users.email})`, identifier.toLowerCase()),
+            eq(sql`lower(${facultyProfiles.facultyCode})`, identifier.toLowerCase()),
           ),
         )
         .limit(1);
@@ -88,7 +89,7 @@ export function createAuthRouter(
           record.user.email,
           parsed.password,
         );
-        if (sbResult) {
+        if (sbResult && (!record.user.supabaseAuthId || record.user.supabaseAuthId === sbResult.supabaseUserId)) {
           passwordValid = true;
           if (!record.user.supabaseAuthId) {
             await db
@@ -200,8 +201,8 @@ export function createAuthRouter(
         .leftJoin(facultyProfiles, eq(facultyProfiles.userId, users.id))
         .where(
           or(
-            ilike(users.email, parsed.identifier),
-            ilike(facultyProfiles.facultyCode, parsed.identifier),
+            eq(sql`lower(${users.email})`, parsed.identifier.toLowerCase()),
+            eq(sql`lower(${facultyProfiles.facultyCode})`, parsed.identifier.toLowerCase()),
           ),
         )
         .limit(1);

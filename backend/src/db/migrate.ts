@@ -9,7 +9,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.resolve(__dirname, '../../../supabase/migrations');
 
 export async function runMigrations(dbCtx: DatabaseContext): Promise<string[]> {
-  await dbCtx.executeRawSql(`
+  if (dbCtx.kind === 'postgres') {
+    return dbCtx.db.transaction(async tx => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(621175, 1)`);
+      return applyMigrations(tx, async statement => { await tx.execute(sql.raw(statement)); });
+    });
+  }
+  return applyMigrations(dbCtx.db,dbCtx.executeRawSql);
+}
+
+async function applyMigrations(db: Pick<DatabaseContext['db'],'execute'>, executeRaw: (statement:string)=>Promise<void>): Promise<string[]> {
+  await executeRaw(`
     CREATE TABLE IF NOT EXISTS _schema_migrations (
       filename VARCHAR(255) PRIMARY KEY,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -20,7 +30,7 @@ export async function runMigrations(dbCtx: DatabaseContext): Promise<string[]> {
     .filter((file) => file.endsWith('.sql'))
     .sort();
 
-  const appliedResult = await dbCtx.db.execute(
+  const appliedResult = await db.execute(
     sql`SELECT filename FROM _schema_migrations`,
   );
   const appliedSet = new Set(
@@ -31,8 +41,8 @@ export async function runMigrations(dbCtx: DatabaseContext): Promise<string[]> {
   for (const file of files) {
     if (appliedSet.has(file)) continue;
     const sqlContent = await fs.readFile(path.join(MIGRATIONS_DIR, file), 'utf8');
-    await dbCtx.executeRawSql(sqlContent);
-    await dbCtx.db.execute(
+    await executeRaw(sqlContent);
+    await db.execute(
       sql`INSERT INTO _schema_migrations (filename) VALUES (${file}) ON CONFLICT (filename) DO NOTHING`,
     );
     newlyApplied.push(file);

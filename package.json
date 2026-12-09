@@ -9,12 +9,15 @@
     "frontend"
   ],
   "scripts": {
+    "prepare": "npm --workspace=shared run build",
     "dev": "concurrently -n API,WEB -c blue,green \"npm --workspace=backend run dev\" \"npm --workspace=frontend run dev\"",
     "build": "npm --workspace=shared run build && npm --workspace=backend run build && npm --workspace=frontend run build",
     "typecheck": "npm --workspace=shared run typecheck && npm --workspace=backend run typecheck && npm --workspace=frontend run typecheck",
     "lint": "npm --workspace=backend run lint && npm --workspace=frontend run lint",
     "test": "npm --workspace=backend run test",
     "db:migrate": "npm --workspace=backend run db:migrate",
+    "start": "node backend/dist/index.js",
+    "db:bootstrap-admin": "node backend/dist/db/bootstrapAdmin.js",
     "db:seed": "npm --workspace=backend run db:seed",
     "db:reset": "npm --workspace=backend run db:reset"
   },

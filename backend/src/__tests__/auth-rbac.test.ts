@@ -112,6 +112,29 @@ describe('Phase 1: Authentication, RBAC, and Section Scoping', () => {
     expect(auditRes.status).toBe(403);
   });
 
+  it('filters administrator audit history and scopes recent activity to the signed-in faculty',async()=>{
+    const admin=await loginAs('admin.demo@sastra.example.edu','SastraAdmin#2026');
+    const email='ananya.cse@sastra.example.edu';
+    const faculty=await loginAs(email,'SastraFaculty#2026');
+    const audit=await admin.agent.get('/api/admin/audit-logs').query({actor:email,action:'LOGIN',page:1}).expect(200);
+    expect(audit.body.items.length).toBeGreaterThan(0);
+    for(const item of audit.body.items) {expect(item.actorEmail).toBe(email);expect(item.action).toContain('LOGIN');}
+    const dashboard=await faculty.agent.get('/api/timetable/dashboard').expect(200);
+    const ids=new Set(dashboard.body.recentActivity.map((item:{id:string})=>item.id));
+    expect(ids.has(audit.body.items[0].id)).toBe(true);
+    const empty=await admin.agent.get('/api/admin/audit-logs').query({from:'2099-01-01T00:00:00.000Z'}).expect(200);
+    expect(empty.body.items).toEqual([]);
+  });
+
+  it('sets security headers, allows the frontend origin and requires CSRF on login',async()=>{
+    const health=await request(app).get('/api/health').set('Origin',testEnv.FRONTEND_ORIGIN).expect(200);
+    expect(health.headers['access-control-allow-origin']).toBe(testEnv.FRONTEND_ORIGIN);
+    expect(health.headers['x-content-type-options']).toBe('nosniff');
+    expect(health.headers['cache-control']).toBe('no-store');
+    await request(app).get('/api/health').set('Origin','https://other.example').expect(403);
+    await request(app).post('/api/auth/login').send({}).expect(403);
+  });
+
   it('blocks faculty from accessing unassigned sections and offerings while allowing assigned ones', async () => {
     // Ananya (SASTRA-FAC-101) is assigned to CSE Sec A, NOT ECE Sec A
     const { agent } = await loginAs(

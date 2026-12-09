@@ -115,7 +115,7 @@ export function StudentSearchPage() {
                 e.preventDefault();
                 void searchStudents(1, filters);
               }}
-              className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6 items-end"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4 items-end"
             >
               <div className="sm:col-span-2">
                 <Label htmlFor="stu-q">Search Query</Label>
@@ -133,13 +133,49 @@ export function StudentSearchPage() {
                   id="stu-dept"
                   value={filters.departmentId}
                   onChange={(e) =>
-                    setFilters({ ...filters, departmentId: e.target.value })
+                    setFilters({ ...filters, departmentId: e.target.value, programId: '' })
                   }
                 >
                   <option value="">All Departments</option>
                   {options?.departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.code}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="stu-prog">Program</Label>
+                <Select
+                  id="stu-prog"
+                  value={filters.programId}
+                  onChange={(e) => setFilters({ ...filters, programId: e.target.value })}
+                >
+                  <option value="">All Programs</option>
+                  {options?.programs
+                    .filter(
+                      (p) => !filters.departmentId || p.departmentId === filters.departmentId,
+                    )
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code}
+                      </option>
+                    ))}
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="stu-batch">Batch</Label>
+                <Select
+                  id="stu-batch"
+                  value={filters.batchLabel}
+                  onChange={(e) => setFilters({ ...filters, batchLabel: e.target.value })}
+                >
+                  <option value="">All Batches</option>
+                  {options?.batches.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
                     </option>
                   ))}
                 </Select>
@@ -181,6 +217,24 @@ export function StudentSearchPage() {
                 <Button type="submit" className="flex-1">
                   <Search className="h-4 w-4" />
                   <span>Search</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const cleared = {
+                      q: '',
+                      departmentId: '',
+                      programId: '',
+                      semesterId: '',
+                      sectionId: '',
+                      batchLabel: '',
+                    };
+                    setFilters(cleared);
+                    void searchStudents(1, cleared);
+                  }}
+                >
+                  Reset
                 </Button>
               </div>
             </form>

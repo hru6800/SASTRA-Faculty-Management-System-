@@ -14,7 +14,7 @@ export interface AuditEntryInput {
 }
 
 export async function writeAuditLog(
-  db: AppDatabase,
+  db: Pick<AppDatabase, 'insert'>,
   entry: AuditEntryInput,
 ): Promise<void> {
   await db.insert(auditLogs).values({

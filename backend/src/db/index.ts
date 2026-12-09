@@ -25,7 +25,7 @@ export async function createDatabase(
       connectionString: env.DATABASE_URL,
       ssl:
         env.DATABASE_URL.includes('supabase.co') || env.DATABASE_URL.includes('supabase.com')
-          ? { rejectUnauthorized: false }
+          ? { rejectUnauthorized: true }
           : undefined,
     });
     const db = drizzlePg(pool, { schema });

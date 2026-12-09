@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE = import.meta.env.PROD ? '/api' : import.meta.env.VITE_API_BASE_URL || '/api';
 
 export class ApiClientError extends Error {
   status: number;
@@ -21,13 +21,13 @@ function readCookie(name: string): string | null {
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
-export async function ensureCsrfToken(): Promise<string> {
+export async function ensureCsrfToken(refresh = false): Promise<string> {
   const fromCookie = readCookie('sastra_csrf');
   if (fromCookie) {
     cachedCsrfToken = fromCookie;
     return fromCookie;
   }
-  if (cachedCsrfToken) return cachedCsrfToken;
+  if (!refresh && cachedCsrfToken) return cachedCsrfToken;
 
   const res = await fetch(`${API_BASE}/auth/csrf`, {
     method: 'GET',
@@ -62,7 +62,7 @@ export async function apiRequest<T>(
   }
 
   if (method !== 'GET') {
-    const csrf = readCookie('sastra_csrf') ?? cachedCsrfToken ?? (await ensureCsrfToken());
+    const csrf = await ensureCsrfToken(import.meta.env.PROD);
     headers['X-CSRF-Token'] = csrf;
   }
 
@@ -94,7 +94,7 @@ export async function apiFormDataRequest<T>(
   path: string,
   formData: FormData,
 ): Promise<T> {
-  const csrf = readCookie('sastra_csrf') ?? cachedCsrfToken ?? (await ensureCsrfToken());
+  const csrf = await ensureCsrfToken(import.meta.env.PROD);
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
     credentials: 'include',
@@ -130,7 +130,7 @@ export async function downloadFileFromApi(
   const method = options?.method ?? 'GET';
   const headers: Record<string, string> = {};
   if (method !== 'GET') {
-    const csrf = readCookie('sastra_csrf') ?? cachedCsrfToken ?? (await ensureCsrfToken());
+    const csrf = await ensureCsrfToken(import.meta.env.PROD);
     headers['X-CSRF-Token'] = csrf;
   }
   if (options?.body !== undefined) {

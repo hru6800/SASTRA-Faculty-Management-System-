@@ -1,13 +1,16 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   date,
   integer,
   jsonb,
   numeric,
+  primaryKey,
   pgTable,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -350,3 +353,107 @@ export const excelImportErrors = pgTable('excel_import_errors', {
   rawRow: jsonb('raw_row'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const timetableEntries = pgTable('timetable_entries', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  academicYearId: uuid('academic_year_id')
+    .notNull()
+    .references(() => academicYears.id, { onDelete: 'restrict' }),
+  semesterId: uuid('semester_id')
+    .notNull()
+    .references(() => semesters.id, { onDelete: 'restrict' }),
+  facultyId: uuid('faculty_id')
+    .notNull()
+    .references(() => facultyProfiles.id, { onDelete: 'restrict' }),
+  subjectOfferingId: uuid('subject_offering_id').references(() => subjectOfferings.id, {
+    onDelete: 'restrict',
+  }),
+  sectionId: uuid('section_id').references(() => sections.id, { onDelete: 'restrict' }),
+  entryType: varchar('entry_type', { length: 30 }).notNull().default('TEACHING'),
+  title: varchar('title', { length: 255 }),
+  dayOfWeek: integer('day_of_week').notNull(),
+  periodLabel: varchar('period_label', { length: 30 }),
+  startTime: varchar('start_time', { length: 5 }).notNull(),
+  endTime: varchar('end_time', { length: 5 }).notNull(),
+  room: varchar('room', { length: 50 }),
+  isLab: boolean('is_lab').notNull().default(false),
+  isActive: boolean('is_active').notNull().default(true),
+  notes: text('notes'),
+  overrideReason: text('override_reason'),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const academicHolidays = pgTable('academic_holidays', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  academicYearId: uuid('academic_year_id').references(() => academicYears.id, {
+    onDelete: 'cascade',
+  }),
+  holidayDate: date('holiday_date').notNull().unique(),
+  name: varchar('name', { length: 150 }).notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const classSessions = pgTable('class_sessions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  timetableEntryId: uuid('timetable_entry_id').references(() => timetableEntries.id, {
+    onDelete: 'set null',
+  }),
+  academicYearId: uuid('academic_year_id')
+    .notNull()
+    .references(() => academicYears.id, { onDelete: 'restrict' }),
+  semesterId: uuid('semester_id')
+    .notNull()
+    .references(() => semesters.id, { onDelete: 'restrict' }),
+  facultyId: uuid('faculty_id')
+    .notNull()
+    .references(() => facultyProfiles.id, { onDelete: 'restrict' }),
+  subjectOfferingId: uuid('subject_offering_id').references(() => subjectOfferings.id, {
+    onDelete: 'restrict',
+  }),
+  sectionId: uuid('section_id').references(() => sections.id, { onDelete: 'restrict' }),
+  entryType: varchar('entry_type', { length: 30 }).notNull().default('TEACHING'),
+  title: varchar('title', { length: 255 }),
+  sessionDate: date('session_date').notNull(),
+  periodLabel: varchar('period_label', { length: 30 }),
+  startTime: varchar('start_time', { length: 5 }).notNull(),
+  endTime: varchar('end_time', { length: 5 }).notNull(),
+  room: varchar('room', { length: 50 }),
+  sessionKind: varchar('session_kind', { length: 20 }).notNull().default('REGULAR'),
+  status: varchar('status', { length: 20 }).notNull().default('SCHEDULED'),
+  rescheduledToSessionId: uuid('rescheduled_to_session_id'),
+  rescheduledFromDate: date('rescheduled_from_date'),
+  rescheduledFromTime: varchar('rescheduled_from_time', { length: 5 }),
+  cancellationReason: text('cancellation_reason'),
+  topicNotes: text('topic_notes'),
+  overrideReason: text('override_reason'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  uniqueIndex('class_sessions_regular_entry_date_uniq').on(table.timetableEntryId, table.sessionDate)
+    .where(sql`${table.sessionKind} = 'REGULAR'`),
+]);
+
+export const attendanceSessions = pgTable('attendance_sessions', {
+  requestKey: uuid('request_key'),
+  requestHash: text('request_hash'),
+  id: uuid('id').defaultRandom().primaryKey(),
+  classSessionId: uuid('class_session_id')
+    .notNull()
+    .unique()
+    .references(() => classSessions.id, { onDelete: 'cascade' }),
+  submittedBy: uuid('submitted_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull().defaultNow(),
+  notes: text('notes'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const attendanceRecords = pgTable('attendance_records', {
+  attendanceSessionId: uuid('attendance_session_id').notNull().references(() => attendanceSessions.id, { onDelete: 'cascade' }),
+  studentId: uuid('student_id').notNull().references(() => students.id),
+  status: text('status').notNull(),
+}, table => [primaryKey({ columns: [table.attendanceSessionId, table.studentId] })]);

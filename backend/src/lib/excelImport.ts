@@ -93,7 +93,7 @@ export function readWorkbookSafely(buffer: Buffer): XLSX.WorkBook {
 function readCellText(cell: XLSX.CellObject | undefined): string {
   if (!cell || cell.t === 'z') return '';
   if (cell.t === 'e') return '';
-  if (cell.t === 's' || cell.t === 'str') {
+  if (cell.t === 's') {
     return String(cell.v ?? '');
   }
   if (cell.t === 'n') {
@@ -133,7 +133,7 @@ export function isDateLikeHeader(rawHeader: string): boolean {
   if (!h) return false;
   // e.g. 10-Aug, 11-Aug, 12-Aug, 10-Aug-2026, 10/Aug/26
   if (
-    /^\d{1,2}[-\/\s](jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)([-\/\s]\d{2,4})?$/i.test(
+    /^\d{1,2}[-\s/](jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)([-\s/]\d{2,4})?$/i.test(
       h,
     )
   ) {
@@ -141,14 +141,14 @@ export function isDateLikeHeader(rawHeader: string): boolean {
   }
   // e.g. Aug-10, Aug 10, August 10
   if (
-    /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)[-\/\s]\d{1,2}([,\s]+\d{2,4})?$/i.test(
+    /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)[-\s/]\d{1,2}([,\s]+\d{2,4})?$/i.test(
       h,
     )
   ) {
     return true;
   }
   // e.g. 10/08/2026, 2026-08-10, 10-08, 08/11
-  if (/^\d{1,4}[-\/]\d{1,2}([-\/]\d{1,4})?$/.test(h)) {
+  if (/^\d{1,4}[-/]\d{1,2}([-/]\d{1,4})?$/.test(h)) {
     return true;
   }
   return false;
@@ -311,7 +311,7 @@ export function extractTotalStudentsMetadata(
       .map((c) => c.trim())
       .filter(Boolean)
       .join(' ');
-    const match = joined.match(/total\s*students?\s*[:=\-]?\s*(\d+)/i);
+    const match = joined.match(/total\s*students?\s*[:=-]?\s*(\d+)/i);
     if (match?.[1]) {
       return Number(match[1]);
     }

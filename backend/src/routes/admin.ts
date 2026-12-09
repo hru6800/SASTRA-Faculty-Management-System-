@@ -1,7 +1,9 @@
 import { Router } from 'express';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ilike, gte, lt } from 'drizzle-orm';
+import { z } from 'zod';
 import {
   academicYearSchema,
+  bellPeriodsSchema,
   createFacultyAccountSchema,
   departmentSchema,
   facultyAssignmentSchema,
@@ -794,7 +796,7 @@ export function createAdminRouter(
         action: 'FACULTY_ASSIGNMENT_UPDATED',
         entityType: 'faculty_assignment',
         entityId: id,
-        newValues: body as Record<string, unknown>,
+        newValues: { isActive: item.isActive, roleType: item.roleType },
         ipAddress: req.ip ?? null,
       });
 
@@ -826,6 +828,15 @@ export function createAdminRouter(
         value: unknown;
         description?: string;
       };
+      if (key === 'timezone') {
+        try {
+          if (typeof value !== 'string' || !value.trim()) throw new Error();
+          new Intl.DateTimeFormat('en', { timeZone: value }).format();
+        } catch {
+          throw new HttpError(400, 'INVALID_TIMEZONE', 'Enter a valid IANA timezone.');
+        }
+      }
+      if (key === 'bell_periods') bellPeriodsSchema.parse(value);
       const [item] = await db
         .insert(institutionSettings)
         .values({
@@ -861,14 +872,24 @@ export function createAdminRouter(
     }
   });
 
-  router.get('/audit-logs', async (_req, res, next) => {
+  router.get('/audit-logs', async (req, res, next) => {
     try {
+      const term = z.string().trim().max(160).optional();
+      const q = z.object({action:term,actor:term,entity:term,from:z.string().datetime().optional(),
+        until:z.string().datetime().optional(),page:z.coerce.number().int().min(1).max(100000).default(1)}).parse(req.query);
+      if (q.from && q.until && Date.parse(q.from)>=Date.parse(q.until)) throw new HttpError(400,'DATE_RANGE','Choose a valid date range.');
       const items = await db
-        .select()
+        .select({id:auditLogs.id,actorEmail:auditLogs.actorEmail,action:auditLogs.action,entityType:auditLogs.entityType,
+          entityId:auditLogs.entityId,ipAddress:auditLogs.ipAddress,createdAt:auditLogs.createdAt})
         .from(auditLogs)
-        .orderBy(desc(auditLogs.createdAt))
-        .limit(100);
-      res.json({ items });
+        .where(and(q.action ? ilike(auditLogs.action,`%${q.action}%`) : undefined,
+          q.actor ? ilike(auditLogs.actorEmail,`%${q.actor}%`) : undefined,
+          q.entity ? ilike(auditLogs.entityType,`%${q.entity}%`) : undefined,
+          q.from ? gte(auditLogs.createdAt,new Date(q.from)) : undefined,
+          q.until ? lt(auditLogs.createdAt,new Date(q.until)) : undefined))
+        .orderBy(desc(auditLogs.createdAt),desc(auditLogs.id))
+        .offset((q.page-1)*100).limit(101);
+      res.json({ items:items.slice(0,100),hasMore:items.length>100 });
     } catch (err) {
       next(err);
     }

@@ -11,7 +11,8 @@ dotenv.config();
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  FRONTEND_ORIGIN: z.string().default('http://localhost:5173'),
+  FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+  TRUSTED_PROXY: z.string().optional(),
   DATABASE_URL: z.string().optional().default(''),
   PGLITE_DATA_DIR: z.string().optional().default('./.pglite-data'),
   AUTH_PROVIDER: z.enum(['local', 'supabase']).default('local'),
@@ -32,17 +33,27 @@ const envSchema = z.object({
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
+export class ConfigurationError extends Error {}
 
 export function loadEnv(): AppEnv {
-  const parsed = envSchema.parse(process.env);
-  if (parsed.NODE_ENV === 'production' && parsed.SESSION_SECRET.includes('dev-only')) {
-    throw new Error('SESSION_SECRET must be set to a strong secret in production.');
+  const result = envSchema.safeParse(process.env);
+  if (!result.success) throw new ConfigurationError('Invalid environment settings: ' +
+    result.error.issues.map(issue=>issue.path.join('.')).join(', '));
+  const parsed = result.data;
+  if (parsed.NODE_ENV === 'production' && (parsed.SESSION_SECRET.length<32 || /dev-only|replace-with/.test(parsed.SESSION_SECRET))) {
+    throw new ConfigurationError('SESSION_SECRET must contain at least 32 random characters in production.');
+  }
+  if (parsed.NODE_ENV === 'production') {
+    if (!process.env.PORT || parsed.PORT>65535) throw new ConfigurationError('Set PORT to a valid TCP port in production.');
+    if (!URL.canParse(parsed.DATABASE_URL) || !/^postgres(?:ql)?:\/\//.test(parsed.DATABASE_URL) || !new URL(parsed.DATABASE_URL).hostname)
+      throw new ConfigurationError('Set DATABASE_URL to a PostgreSQL connection URL in production.');
+    parsed.COOKIE_SECURE=true;
   }
   if (
     parsed.AUTH_PROVIDER === 'supabase' &&
     (!parsed.SUPABASE_URL || !parsed.SUPABASE_ANON_KEY || !parsed.SUPABASE_SERVICE_ROLE_KEY)
   ) {
-    throw new Error(
+    throw new ConfigurationError(
       'SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY are required when AUTH_PROVIDER=supabase.',
     );
   }

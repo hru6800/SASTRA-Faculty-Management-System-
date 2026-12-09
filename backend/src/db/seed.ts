@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env.js';
 import { hashPassword } from '../lib/password.js';
 import { createDatabase, type DatabaseContext } from './index.js';
+import { seedFacultyTimetable } from './seedTimetable.js';
 import { runMigrations } from './migrate.js';
 import {
   academicYears,
@@ -39,6 +40,10 @@ export async function seedDatabase(
   if (options?.reset) {
     await dbCtx.executeRawSql(`
       TRUNCATE TABLE
+        attendance_sessions,
+        class_sessions,
+        academic_holidays,
+        timetable_entries,
         excel_import_errors,
         excel_import_jobs,
         student_subject_enrollments,
@@ -63,15 +68,16 @@ export async function seedDatabase(
 
   const existingUsers = await dbCtx.db.select({ id: users.id }).from(users).limit(1);
   if (existingUsers.length > 0 && !options?.reset) {
-    console.log('Database already contains data. Pass --reset to re-seed cleanly.');
+    await seedFacultyTimetable(dbCtx.db);
     return {
       adminEmail: 'admin.demo@sastra.example.edu',
       facultyEmails: [
         'ananya.cse@sastra.example.edu',
         'karthik.cse@sastra.example.edu',
         'meera.ece@sastra.example.edu',
+        'mallikaarjunan.maths@sastra.example.edu',
       ],
-      departmentCodes: ['CSE', 'ECE'],
+      departmentCodes: ['CSE', 'ECE', 'MAT', 'MECH'],
       semesterCodes: ['2026-27-ODD', '2026-27-EVEN'],
     };
   }
@@ -595,6 +601,8 @@ export async function seedDatabase(
     ])
     .onConflictDoNothing();
 
+  await seedFacultyTimetable(db);
+
   // 10. Initial Audit Entry
   await db.insert(auditLogs).values({
     actorUserId: adminUser.id,
@@ -609,8 +617,8 @@ export async function seedDatabase(
 
   return {
     adminEmail: adminUser.email,
-    facultyEmails: [fac1User.email, fac2User.email, fac3User.email],
-    departmentCodes: ['CSE', 'ECE'],
+    facultyEmails: [fac1User.email, fac2User.email, fac3User.email, 'mallikaarjunan.maths@sastra.example.edu'],
+    departmentCodes: ['CSE', 'ECE', 'MAT', 'MECH'],
     semesterCodes: ['2026-27-ODD', '2026-27-EVEN'],
   };
 }
@@ -618,6 +626,7 @@ export async function seedDatabase(
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const reset = process.argv.includes('--reset');
   const env = loadEnv();
+  if (env.NODE_ENV === 'production') throw new Error('Demo seeding and reset require a development or test environment.');
   const dbCtx = await createDatabase(env);
   try {
     const result = await seedDatabase(dbCtx, { reset });

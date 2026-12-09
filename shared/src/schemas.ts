@@ -165,3 +165,106 @@ export const importOptionsSchema = z.object({
   context: importContextSchema,
 });
 
+const hhmmSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be in HH:MM 24-hour format');
+
+export const bellPeriodsSchema = z.array(z.object({
+  code: z.string().trim().min(1), label: z.string().trim().min(1),
+  startTime: hhmmSchema, endTime: hhmmSchema, isBreak: z.boolean(),
+}).refine(p => p.endTime > p.startTime, 'End time must be after start time')).min(1)
+  .refine(periods => new Set(periods.map(p => p.code)).size === periods.length, 'Period codes must be unique');
+
+export const createTimetableEntrySchema = z
+  .object({
+    academicYearId: uuidSchema,
+    semesterId: uuidSchema,
+    facultyId: uuidSchema,
+    subjectOfferingId: uuidSchema.optional().nullable(),
+    sectionId: uuidSchema.optional().nullable(),
+    entryType: z
+      .enum(['TEACHING', 'MENTOR_MEETING', 'OTHER_NON_TEACHING'])
+      .default('TEACHING'),
+    title: z.string().trim().max(255).optional().nullable(),
+    dayOfWeek: z.coerce.number().int().min(1).max(7),
+    periodLabel: z.string().trim().max(30).optional().nullable(),
+    startTime: hhmmSchema,
+    endTime: hhmmSchema,
+    room: z.string().trim().max(50).optional().nullable(),
+    isLab: z.boolean().default(false),
+    notes: z.string().trim().max(500).optional().nullable(),
+    overrideReason: z.string().trim().min(5).max(500).optional().nullable(),
+  })
+  .refine((v) => v.endTime > v.startTime, {
+    message: 'End time must be after start time',
+    path: ['endTime'],
+  });
+
+export const generateSessionsSchema = z
+  .object({
+    semesterId: uuidSchema,
+    facultyId: uuidSchema.optional().nullable(),
+    startDate: z.string().date(),
+    endDate: z.string().date(),
+    overrideReason: z.string().trim().min(5).max(500).optional().nullable(),
+  })
+  .refine((v) => v.endDate >= v.startDate, {
+    message: 'End date must be on or after start date',
+    path: ['endDate'],
+  });
+
+export const createExtraSessionSchema = z
+  .object({
+    academicYearId: uuidSchema,
+    semesterId: uuidSchema,
+    facultyId: uuidSchema,
+    subjectOfferingId: uuidSchema.optional().nullable(),
+    sectionId: uuidSchema.optional().nullable(),
+    entryType: z
+      .enum(['TEACHING', 'MENTOR_MEETING', 'OTHER_NON_TEACHING'])
+      .default('TEACHING'),
+    title: z.string().trim().max(255).optional().nullable(),
+    sessionDate: z.string().date(),
+    periodLabel: z.string().trim().max(30).optional().nullable(),
+    startTime: hhmmSchema,
+    endTime: hhmmSchema,
+    room: z.string().trim().max(50).optional().nullable(),
+    topicNotes: z.string().trim().max(500).optional().nullable(),
+    overrideReason: z.string().trim().min(5).max(500).optional().nullable(),
+  })
+  .refine((v) => v.endTime > v.startTime, {
+    message: 'End time must be after start time',
+    path: ['endTime'],
+  });
+
+export const cancelSessionSchema = z.object({
+  reason: z.string().trim().min(3, 'Cancellation reason is required').max(500),
+});
+
+export const rescheduleSessionSchema = z
+  .object({
+    newDate: z.string().date(),
+    newStartTime: hhmmSchema,
+    newEndTime: hhmmSchema,
+    newRoom: z.string().trim().max(50).optional().nullable(),
+    newPeriodLabel: z.string().trim().max(30).optional().nullable(),
+    reason: z.string().trim().min(3, 'Reschedule reason is required').max(500),
+    overrideReason: z.string().trim().min(5).max(500).optional().nullable(),
+  })
+  .refine((v) => v.newEndTime > v.newStartTime, {
+    message: 'End time must be after start time',
+    path: ['newEndTime'],
+  });
+
+export const createHolidaySchema = z.object({
+  academicYearId: uuidSchema.optional().nullable(),
+  holidayDate: z.string().date(),
+  name: z.string().trim().min(2).max(150),
+});
+
+export const demoClockSchema = z.object({
+  enabled: z.boolean(),
+  isoTime: z.string().datetime({ offset: true }).nullable().optional(),
+  localDate: z.string().date().optional(),
+  localTime: hhmmSchema.optional(),
+});

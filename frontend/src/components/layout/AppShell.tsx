@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   BookOpen,
   Building2,
+  CalendarDays,
   ClipboardList,
   FileSpreadsheet,
   LayoutDashboard,
@@ -29,6 +30,8 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard },
+  { label: 'Timetable', to: '/timetable', icon: CalendarDays },
+  { label: 'Reports', to: '/reports', icon: ClipboardList },
   { label: 'Student Search', to: '/students', icon: Search },
   {
     label: 'Excel Import',
@@ -46,11 +49,14 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Academic Structure', to: '/admin/structure', icon: Building2, adminOnly: true },
   { label: 'Subjects & Offerings', to: '/admin/subjects', icon: BookOpen, adminOnly: true },
   { label: 'Faculty Assignments', to: '/admin/assignments', icon: UserCheck, adminOnly: true },
+  { label: 'Timetable Setup', to: '/admin/timetable', icon: CalendarDays, adminOnly: true },
   { label: 'Audit Logs', to: '/admin/audit-logs', icon: ClipboardList, adminOnly: true },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Faculty Dashboard',
+  '/timetable': 'Teaching Timetable',
+  '/reports': 'Reports',
   '/students': 'Student Search',
   '/import': 'Excel Student Import Wizard',
   '/courses': 'Assigned Courses & Subjects',
@@ -60,23 +66,36 @@ const PAGE_TITLES: Record<string, string> = {
   '/admin/structure': 'Departments, Programs, Semesters & Sections',
   '/admin/subjects': 'Subjects & Offerings',
   '/admin/assignments': 'Faculty Teaching Assignments',
+  '/admin/timetable': 'Admin Timetable & Session Setup',
   '/admin/audit-logs': 'System Audit Logs',
 };
 
 export function AppShell({
   children,
   academicBanner,
+  beforeSignOut,
 }: {
   children: React.ReactNode;
   academicBanner?: string;
+  beforeSignOut?: () => boolean;
 }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const dialog = drawer.current!;
+    dialog.showModal();
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const resized = () => { if (desktop.matches) setMobileMenuOpen(false); };
+    desktop.addEventListener('change', resized);
+    return () => { dialog.close(); desktop.removeEventListener('change', resized); };
+  }, [mobileMenuOpen]);
 
   const pageTitle = location.pathname.startsWith('/students/')
     ? 'Student Academic Profile'
-    : PAGE_TITLES[location.pathname] ?? 'Faculty Academic Management';
+    : location.pathname.startsWith('/attendance/') ? 'Class attendance' : PAGE_TITLES[location.pathname] ?? 'Faculty Academic Management';
   const displayName = user?.facultyProfile?.fullName || user?.email || 'Faculty User';
   const facultyCode = user?.facultyProfile?.facultyCode;
   const canImportExcel =
@@ -152,6 +171,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-navy-900 text-white shrink-0">
         <div className="border-b border-navy-800 px-5 py-5">
@@ -169,7 +189,7 @@ export function AppShell({
         <div className="border-t border-navy-800 p-4">
           <Button
             variant="ghost"
-            onClick={() => void logout()}
+            onClick={() => { if (!beforeSignOut || beforeSignOut()) void logout(); }}
             className="w-full justify-start text-slate-200 hover:bg-navy-800 hover:text-white"
           >
             <LogOut className="h-4 w-4" />
@@ -180,12 +200,10 @@ export function AppShell({
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-900/50"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative z-50 flex w-72 max-w-[85vw] flex-col bg-navy-900 text-white">
+        <dialog ref={drawer} id="mobile-navigation" aria-label="Navigation" onCancel={()=>setMobileMenuOpen(false)}
+          onClick={e=>{if(e.target===drawer.current) setMobileMenuOpen(false);}}
+          className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 backdrop:bg-slate-900/50">
+          <aside className="relative flex h-full w-72 max-w-[85vw] flex-col bg-navy-900 text-white">
             <div className="flex items-center justify-between border-b border-navy-800 px-5 py-4">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-200">
@@ -208,7 +226,7 @@ export function AppShell({
             <div className="border-t border-navy-800 p-4">
               <Button
                 variant="ghost"
-                onClick={() => void logout()}
+                onClick={() => { if (!beforeSignOut || beforeSignOut()) void logout(); }}
                 className="w-full justify-start text-slate-200 hover:bg-navy-800 hover:text-white"
               >
                 <LogOut className="h-4 w-4" />
@@ -216,7 +234,7 @@ export function AppShell({
               </Button>
             </div>
           </aside>
-        </div>
+        </dialog>
       )}
 
       {/* Main Content */}
@@ -228,6 +246,7 @@ export function AppShell({
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
+                aria-haspopup="dialog" aria-expanded={mobileMenuOpen}
                 className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden"
               >
                 <Menu className="h-5 w-5" />
@@ -257,7 +276,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
       </div>
     </div>
   );

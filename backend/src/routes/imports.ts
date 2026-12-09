@@ -294,7 +294,16 @@ export function createImportsRouter(db: AppDatabase, env: AppEnv): Router {
       });
 
       if (result.status !== 'COMPLETED') {
-        res.status(422).json(result);
+        res.status(422).json({
+          ...result,
+          error: {
+            code: result.status === 'ROLLED_BACK' ? 'IMPORT_ROLLED_BACK' : 'IMPORT_VALIDATION_FAILED',
+            message:
+              result.status === 'ROLLED_BACK'
+                ? 'Import failed mid-transaction and was completely rolled back.'
+                : 'Import validation failed. Review row errors below.',
+          },
+        });
         return;
       }
 

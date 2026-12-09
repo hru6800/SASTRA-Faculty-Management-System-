@@ -9,7 +9,7 @@
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=2",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "db:reset": "tsx src/db/seed.ts --reset"
@@ -27,6 +27,7 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.1.0",
     "multer": "^1.4.5-lts.2",
+    "pdfkit": "^0.17.2",
     "pg": "^8.14.1",
     "xlsx": "^0.18.5",
     "zod": "^3.24.2"
@@ -38,6 +39,7 @@
     "@types/express": "^5.0.1",
     "@types/multer": "^1.4.12",
     "@types/node": "^22.13.10",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.11.11",
     "@types/supertest": "^6.0.3",
     "eslint": "^9.22.0",
